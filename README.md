@@ -16,20 +16,26 @@
 - `1.*.py`：图像及标签预处理、数据增强。
 - `2.*.py`：划分训练集、验证集和测试集。
 - `3.*.py`：模型训练。
-- `4.*.py`、`5.*.py`：预测前裁剪和批量预测。
+- `4.*.py`、`5.*.py`：原版预测前裁剪和批量预测脚本。
+- `crop_tiles.py`：参数化的图块裁剪入口。
 - `merge_predictions.py`：合并预测图块，可选将红色像素转换为蓝色；原有两份拼接脚本保留作为参考。
-- `7.*.py`：评估指标。
-- `nets.zip`、`utils.zip`：模型和辅助代码，运行前需解压到项目根目录。
+- `evaluate_masks.py`：直接评估已有的分类索引掩膜。
+- `7.*.py`：原版评估脚本。
+- `nets/`、`utils/`：从原压缩包整理出的模型和辅助代码；原始 `nets.zip`、`utils.zip` 保留备份。
 
 代码依赖 Python、PyTorch、NumPy、Pillow、GDAL、OpenCV、tqdm 和 scikit-learn 等，具体版本需根据环境配置。脚本中的数据、输出和权重路径需自行调整。仓库不包含模型权重或数据集；预测和评估脚本引用了当前仓库中缺失的 `unet.py`，因此不能直接运行完整流程。
 
 拼接示例：
 
 ```bash
+python crop_tiles.py ./input.tif ./tiles --crop-size 512 --overlap 64
 python merge_predictions.py ./predictions ./merged.tif --crop-size 512 --overlap 64
+python evaluate_masks.py ./labels ./predictions --num-classes 2
 ```
 
-可添加 `--recolor-blue`。输入文件名应为 `pred_image_<列>_<行>.png`，索引从 0 开始且需构成完整矩形网格。重叠区域按图块顺序覆盖，不做融合；输出 TIFF 不包含原图地理参考信息。
+裁剪只读取栅格第一波段，只输出完整图块，不足一个完整图块的右侧和底部边缘会被舍弃。预测输出需要命名为 `pred_image_<列>_<行>.png` 才能拼接，索引从 0 开始且需构成完整矩形网格。拼接可添加 `--recolor-blue`；重叠区域按图块顺序覆盖，不做融合，输出 TIFF 不包含原图地理参考信息。
+
+评估要求标签和预测为同名、同尺寸的单通道 PNG 类别索引图，不适用于彩色可视化结果；超出类别范围的真实标签像素会被忽略。输出逐类别 IoU、F1、召回率和精确率，没有定义的值显示为 NaN。
 
 ## 来源与许可
 

@@ -5,10 +5,10 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
-from osgeo import gdal
 
 
 def merge_images(input_folder, output_file, crop_size, overlap, recolor_blue=False):
+    from osgeo import gdal
     if crop_size <= 0 or not 0 <= overlap < crop_size:
         raise ValueError("Require crop_size > 0 and 0 <= overlap < crop_size")
     pattern = re.compile(r"^pred_image_(\d+)_(\d+)\.png$")
