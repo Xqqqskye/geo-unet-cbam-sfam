@@ -6,10 +6,11 @@ import numpy as np
 from PIL import Image
 
 
-def confusion_matrix(ground_truth_dir, prediction_dir, num_classes):
+def confusion_matrix(ground_truth_dir, prediction_dir, num_classes, ids=None):
     if num_classes < 2:
         raise ValueError("num_classes must be at least 2")
-    ground_truth = sorted(Path(ground_truth_dir).glob("*.png"))
+    folder = Path(ground_truth_dir)
+    ground_truth = sorted(folder.glob("*.png")) if ids is None else [folder / f"{name}.png" for name in ids]
     if not ground_truth:
         raise ValueError("No PNG ground-truth masks found")
     matrix = np.zeros((num_classes, num_classes), dtype=np.int64)
@@ -46,12 +47,25 @@ def main():
     parser.add_argument("ground_truth_dir")
     parser.add_argument("prediction_dir")
     parser.add_argument("--num-classes", type=int, required=True)
+    parser.add_argument("--split", type=Path, help="Optional VOC split list of image IDs")
     args = parser.parse_args()
-    matrix = confusion_matrix(args.ground_truth_dir, args.prediction_dir, args.num_classes)
+    ids = args.split.read_text(encoding="utf-8").split() if args.split else None
+    if ids is not None and len(ids) != len(set(ids)):
+        parser.error("Split contains duplicate image IDs")
+    matrix = confusion_matrix(args.ground_truth_dir, args.prediction_dir, args.num_classes, ids)
+    if not matrix.sum():
+        parser.error("No labeled pixels to evaluate")
     print("Confusion matrix (rows: truth, columns: predictions):")
     print(matrix)
     for name, values in metrics(matrix).items():
         print(f"{name}: {values}")
+        if name in {"iou", "f1"}:
+            print(f"macro {name}: {np.nanmean(values):.6f}")
+    total = float(matrix.sum())
+    agreement = np.trace(matrix) / total
+    expected = (matrix.sum(axis=0) / total) @ (matrix.sum(axis=1) / total)
+    print(f"pixel accuracy: {agreement:.6f}")
+    print(f"Cohen kappa: {(agreement - expected) / (1 - expected) if expected < 1 else np.nan:.6f}")
 
 
 if __name__ == "__main__":

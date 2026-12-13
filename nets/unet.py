@@ -128,38 +128,27 @@ class Unet(nn.Module):
 
         self.sfam = SFAM(out_filters[0])
 
+    @property
+    def encoder(self):
+        return self.vgg if self.backbone == "vgg" else self.resnet
+
     def forward(self, inputs):
-        if self.backbone == "vgg":
-            [feat1, feat2, feat3, feat4, feat5] = self.vgg.forward(inputs)
-        elif self.backbone == "resnet50":
-            [feat1, feat2, feat3, feat4, feat5] = self.resnet.forward(inputs)
+        feat1, feat2, feat3, feat4, feat5 = self.encoder(inputs)
 
         up4 = self.up_concat4(feat4, feat5)
         up3 = self.up_concat3(feat3, up4)
         up2 = self.up_concat2(feat2, up3)
         up1 = self.up_concat1(feat1, up2)
 
-        if self.up_conv != None:
+        if self.up_conv is not None:
             up1 = self.up_conv(up1)
 
         up1 = self.sfam(up1)
 
-        final = self.final(up1)
-        
-        return final
+        return self.final(up1)
 
     def freeze_backbone(self):
-        if self.backbone == "vgg":
-            for param in self.vgg.parameters():
-                param.requires_grad = False
-        elif self.backbone == "resnet50":
-            for param in self.resnet.parameters():
-                param.requires_grad = False
+        self.encoder.requires_grad_(False)
 
     def unfreeze_backbone(self):
-        if self.backbone == "vgg":
-            for param in self.vgg.parameters():
-                param.requires_grad = True
-        elif self.backbone == "resnet50":
-            for param in self.resnet.parameters():
-                param.requires_grad = True
+        self.encoder.requires_grad_(True)
